@@ -1,0 +1,58 @@
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: expenses_mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: expenses_app
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - expenses_network
+
+  mongo-express:
+    image: mongo-express:latest
+    container_name: expenses_mongo_express
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    depends_on:
+      - mongodb
+    networks:
+      - expenses_network
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: expenses_backend
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      MONGODB_URI: mongodb://mongodb:27017/expenses_app
+      JWT_SECRET: supersecretvalue_prod
+      RATE_LIMIT_WINDOW: 60000
+      RATE_LIMIT_MAX: 100
+    depends_on:
+      - mongodb
+    networks:
+      - expenses_network
+    volumes:
+      - ./src:/app/src
+      - ./dist:/app/dist
+
+volumes:
+  mongodb_data:
+
+networks:
+  expenses_network:
+    driver: bridge
